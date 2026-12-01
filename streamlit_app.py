@@ -31,6 +31,8 @@ def fetch(path: str) -> str:
     r = requests.get(f"https://api.github.com/repos/{repo}/contents/data/blog/{path}",
                      headers={"Authorization": f"Bearer {secret('GITHUB_TOKEN')}",
                               "Accept": "application/vnd.github+json"}, timeout=20)
+    if r.status_code in (401, 403):
+        return "__NO_ACCESS__"
     if r.status_code != 200:
         return ""
     body = r.json()
@@ -59,8 +61,13 @@ if not st.session_state.get("ok"):
     st.stop()
 
 # ---------------------------------------------------------------- posts
+listing = fetch("posts.json")
+if listing == "__NO_ACCESS__":
+    fetch.clear()
+    st.error("The blog can't reach the posts. The owner needs to check GITHUB_TOKEN in this app's secrets.")
+    st.stop()
 try:
-    posts = sorted(json.loads(fetch("posts.json") or "[]"), key=lambda p: p["date"], reverse=True)
+    posts = sorted(json.loads(listing or "[]"), key=lambda p: p["date"], reverse=True)
 except Exception:  # noqa: BLE001
     posts = []
 slug = st.query_params.get("post")
